@@ -139,11 +139,19 @@ def apple_ci_prepare_sentry_xcconfig
 
   temp_directory = ENV.fetch("RUNNER_TEMP", Dir.tmpdir)
   xcconfig = Tempfile.new(["apple-ci-sentry-", ".xcconfig"], temp_directory)
-  escaped_dsn = dsn.gsub(/([\\"])/) { "\\#{$1}" }
+  escaped_dsn = apple_ci_escape_xcconfig_value(dsn)
   xcconfig.write("SENTRY_DSN = #{escaped_dsn}\n")
   xcconfig.flush
   xcconfig.close
   xcconfig
+end
+
+def apple_ci_escape_xcconfig_value(value)
+  # Xcode treats `//` as a comment marker in xcconfig values. An empty build
+  # setting reference keeps the slashes intact after xcconfig expansion.
+  value
+    .gsub("//", "/$()/")
+    .gsub(/([\\"])/) { "\\#{$1}" }
 end
 
 desc "Shared Developer ID signing, notarization, and optional release flow"
