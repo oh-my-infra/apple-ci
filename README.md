@@ -30,7 +30,7 @@ For tag-triggered publishing, the shared lanes query GitHub's tag object API and
 require a valid cryptographic signature before accessing Match or Apple
 credentials. Annotated but unsigned tags are rejected.
 
-Current release: `v2026.09.12.1`.
+Current release: `v2026.12.20.1`.
 
 ## Namespace migration
 

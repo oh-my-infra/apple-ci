@@ -40,6 +40,20 @@ Caller workflows explicitly map these standard secrets:
 - `APPLE_MATCH_PASSWORD`
 - `APPLE_MATCH_GIT_PRIVATE_KEY`
 
+Apps with optional Sentry reporting may also map `SENTRY_DSN`. The reusable
+iOS workflow passes it to Fastlane through the job environment. Fastlane writes
+the value to a runner-private temporary xcconfig, passes only that file path to
+`xcodebuild`, and removes the file during cleanup. It is never committed,
+printed, or stored in the app repository.
+
+The shared iOS lane writes manual signing settings to the caller's selected
+application target before archiving. It intentionally avoids passing
+`PROVISIONING_PROFILE_SPECIFIER`, `DEVELOPMENT_TEAM`, or `CODE_SIGN_IDENTITY` as
+global `xcodebuild` arguments because Swift Package Manager dependency targets
+do not accept application provisioning profiles. By default the scheme name is
+used as the signing target. Callers whose scheme and application target names
+differ should pass `signing_targets` to `shared_ios_testflight`.
+
 Never use `secrets: inherit` across organizations.
 
 Prefer organization secrets with selected-repository access. Before configuring

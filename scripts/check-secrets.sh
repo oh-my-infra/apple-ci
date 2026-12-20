@@ -10,7 +10,7 @@ if git grep -nI -E "$private_key_pattern|$apple_key_pattern" -- . ':!scripts/che
 fi
 
 for extension in p8 p12 cer mobileprovision; do
-  if git ls-files "*.${extension}" | grep -q .; then
+  if grep -q . < <(git ls-files "*.${extension}"); then
     echo "Tracked credential file detected: *.${extension}" >&2
     exit 1
   fi
