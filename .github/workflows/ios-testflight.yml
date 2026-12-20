@@ -34,6 +34,9 @@ on:
         required: true
       APPLE_MATCH_GIT_PRIVATE_KEY:
         required: true
+      SENTRY_DSN:
+        description: Optional Sentry DSN injected into the app archive through a runner-private temporary xcconfig
+        required: false
 
 permissions:
   contents: read
@@ -48,6 +51,7 @@ jobs:
       APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
       APPLE_ASC_PRIVATE_KEY_BASE64: ${{ secrets.APPLE_ASC_PRIVATE_KEY_BASE64 }}
       MATCH_PASSWORD: ${{ secrets.APPLE_MATCH_PASSWORD }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
       APPLE_CI_UPLOAD: ${{ inputs.upload }}
       GH_TOKEN: ${{ github.token }}
       FASTLANE_SKIP_UPDATE_CHECK: "1"
@@ -99,3 +103,4 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/apple-ci-ssh"
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+          find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'apple-ci-sentry-*.xcconfig' -delete
