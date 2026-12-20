@@ -210,13 +210,23 @@ lane :shared_ios_testflight do |options|
   archive_path = options.fetch(:archive_path)
   output_directory = options.fetch(:output_directory)
   output_name = options.fetch(:output_name)
+  configuration = options.fetch(:configuration, "Release")
+  signing_targets = Array(options[:signing_targets] || options.fetch(:scheme))
+
+  update_code_signing_settings(
+    path: options.fetch(:project),
+    targets: signing_targets,
+    build_configurations: [configuration],
+    use_automatic_signing: false,
+    team_id: APPLE_TEAM_ID,
+    code_sign_identity: "Apple Distribution",
+    profile_name: profile_name,
+    sdk: "iphoneos*"
+  )
+
   xcargs = [
-    "DEVELOPMENT_TEAM=#{APPLE_TEAM_ID}",
     "MARKETING_VERSION=#{options.fetch(:marketing_version)}",
-    "CURRENT_PROJECT_VERSION=#{options.fetch(:build_number)}",
-    "CODE_SIGN_STYLE=Manual",
-    "CODE_SIGN_IDENTITY=#{Shellwords.escape('Apple Distribution')}",
-    "PROVISIONING_PROFILE_SPECIFIER=#{Shellwords.escape(profile_name)}"
+    "CURRENT_PROJECT_VERSION=#{options.fetch(:build_number)}"
   ].join(" ")
   sentry_xcconfig = apple_ci_prepare_sentry_xcconfig
   xcargs += " -xcconfig #{Shellwords.escape(sentry_xcconfig.path)}" if sentry_xcconfig
@@ -224,7 +234,7 @@ lane :shared_ios_testflight do |options|
   build_app(
     project: options.fetch(:project),
     scheme: options.fetch(:scheme),
-    configuration: options.fetch(:configuration, "Release"),
+    configuration: configuration,
     archive_path: archive_path,
     output_directory: output_directory,
     output_name: output_name,
