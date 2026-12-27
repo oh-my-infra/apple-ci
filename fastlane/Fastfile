@@ -1,7 +1,9 @@
 require "base64"
 require "date"
+require "digest"
 require "fileutils"
 require "json"
+require "open3"
 require "shellwords"
 require "tempfile"
 require "tmpdir"
@@ -42,6 +44,94 @@ module AppleCiVersion
     raise ArgumentError, "#{label} contains an invalid calendar date: #{value}"
   end
   private_class_method :parse_date
+end
+
+# Keep this helper in the imported Fastfile. App lanes run in the caller's
+# checkout, which does not contain the shared repository's scripts.
+module AppleCiSymbols
+  module_function
+
+  def read!(*command)
+    output, _, status = Open3.capture3(*command)
+    raise "Could not inspect archive or IPA (#{File.basename(command.first)})" unless status.success?
+
+    output
+  end
+
+  def uuids!(path)
+    lines = read!("xcrun", "dwarfdump", "--uuid", path).lines
+    raise "Missing Mach-O UUID" if lines.empty?
+
+    lines.map do |line|
+      match = /\AUUID: ([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}) \(([\w-]+)\) /i.match(line)
+      raise "Invalid Mach-O UUID" unless match
+
+      [match[2], match[1].downcase]
+    end.sort
+  end
+
+  def plist(path, key)
+    read!("/usr/libexec/PlistBuddy", "-c", "Print :#{key}", path).strip
+  end
+
+  def stage!(archive:, ipa:, bundle_id:, version:, build:, temp:, commit:, dsn:)
+    apps = Dir.glob(File.join(archive, "Products/Applications/*.app"))
+    raise "Expected one archived application" unless apps.length == 1
+
+    app = apps.first
+    info = File.join(app, "Info.plist")
+    executable = plist(info, "CFBundleExecutable")
+    raise "Invalid executable name" unless /\A[\w .-]+\z/.match?(executable) && !%w[. ..].include?(executable)
+
+    expected = {
+      "CFBundleIdentifier" => bundle_id, "CFBundleExecutable" => executable,
+      "CFBundleShortVersionString" => version, "CFBundleVersion" => build
+    }
+    raise "Missing Sentry DSN for opted-in archive" if dsn.to_s.strip.empty?
+    binary = File.join(app, executable)
+    dwarf = File.join(archive, "dSYMs", "#{File.basename(app)}.dSYM", "Contents/Resources/DWARF", executable)
+    raise "Missing main application dSYM" unless File.file?(dwarf) && !File.symlink?(dwarf)
+
+    ids = uuids!(binary)
+    raise "Archive and main dSYM UUIDs differ" unless ids == uuids!(dwarf)
+
+    Dir.mktmpdir("apple-ci-export-", temp) do |dir|
+      # Extract only the two files being checked, never the embedded profile.
+      ["Info.plist", executable].each do |file|
+        File.binwrite(File.join(dir, file), read!("unzip", "-p", ipa, "Payload/#{File.basename(app)}/#{file}"))
+      end
+      [info, File.join(dir, "Info.plist")].each do |path|
+        expected.each do |key, value|
+          raise "Archive/export #{key} mismatch" unless plist(path, key) == value.to_s
+        end
+        raise "Archive/export Sentry configuration mismatch" unless plist(path, "SENTRY_DSN") == dsn.strip
+      end
+      raise "Exported IPA UUIDs differ" unless ids == uuids!(File.join(dir, executable))
+    end
+
+    directory = File.join(temp, "apple-ci-symbols")
+    Dir.mkdir(directory, 0o700)
+    FileUtils.copy_file(dwarf, File.join(directory, executable))
+    manifest = {
+      bundle_id: bundle_id, version: version, build: build.to_s, executable: executable,
+      commit: commit, uuids: ids.map(&:last), sha256: Digest::SHA256.file(dwarf).hexdigest,
+      ipa_sha256: Digest::SHA256.file(ipa).hexdigest
+    }
+    File.write(File.join(directory, "manifest.json"), JSON.generate(manifest))
+    # This private runner-local pointer is deliberately outside the recovery artifact.
+    File.write(File.join(temp, "apple-ci-ipa-path"), File.absolute_path(ipa))
+    puts "Verified #{bundle_id} #{version} (#{build}) UUIDs #{manifest[:uuids].join(', ')}"
+  end
+
+  def checked_ipa!(temp:, commit:, build:)
+    manifest = JSON.parse(File.read(File.join(temp, "apple-ci-symbols/manifest.json")))
+    ipa = File.read(File.join(temp, "apple-ci-ipa-path"))
+    unless manifest.fetch("commit") == commit && manifest.fetch("build") == build &&
+           manifest.fetch("ipa_sha256") == Digest::SHA256.file(ipa).hexdigest
+      raise "The staged IPA, build or commit changed"
+    end
+    ipa
+  end
 end
 
 module AppleCiTagVerification
@@ -257,7 +347,14 @@ lane :shared_ios_testflight do |options|
   )
 
   upload = options.key?(:upload) ? options[:upload] : ENV["APPLE_CI_UPLOAD"]
-  if apple_ci_truthy?(upload)
+  if apple_ci_truthy?(ENV["APPLE_CI_SENTRY_DSYMS"])
+    AppleCiSymbols.stage!(
+      archive: archive_path, ipa: File.join(output_directory, output_name),
+      bundle_id: primary_identifier, version: options.fetch(:marketing_version),
+      build: options.fetch(:build_number), temp: ENV.fetch("RUNNER_TEMP"), commit: ENV.fetch("GITHUB_SHA"),
+      dsn: ENV.fetch("SENTRY_DSN")
+    )
+  elsif apple_ci_truthy?(upload)
     upload_to_testflight(
       api_key: api_key,
       ipa: File.join(output_directory, output_name),
@@ -268,5 +365,20 @@ lane :shared_ios_testflight do |options|
   end
 ensure
   sentry_xcconfig&.close!
+  FileUtils.rm_f(ENV["NOTARY_KEY_PATH"]) if ENV["NOTARY_KEY_PATH"]
+end
+
+desc "Upload the exact IPA verified by the opt-in symbol gate"
+lane :shared_ios_upload_verified do
+  unless apple_ci_truthy?(ENV["APPLE_CI_SENTRY_DSYMS"]) && apple_ci_truthy?(ENV["APPLE_CI_UPLOAD"]) &&
+         ENV["GITHUB_EVENT_NAME"] == "push"
+    UI.user_error!("Verified upload requires an opted-in release tag push")
+  end
+  apple_ci_verify_release_tag!
+  ipa = AppleCiSymbols.checked_ipa!(
+    temp: ENV.fetch("RUNNER_TEMP"), commit: ENV.fetch("GITHUB_SHA"), build: ENV.fetch("GITHUB_RUN_NUMBER")
+  )
+  upload_to_testflight(api_key: apple_ci_prepare_api_key, ipa: ipa, skip_waiting_for_build_processing: true)
+ensure
   FileUtils.rm_f(ENV["NOTARY_KEY_PATH"]) if ENV["NOTARY_KEY_PATH"]
 end

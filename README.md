@@ -7,6 +7,7 @@ This public repository contains:
 
 - reusable GitHub Actions workflows for Developer ID and TestFlight releases;
 - shared Fastlane lanes imported by each app repository;
+- an optional [iOS archive symbol gate](docs/onboarding.md#ios-archive-symbols) for private callers;
 - an idempotent App Store Connect Bundle ID/capability helper.
 
 Maintenance starts with [AGENTS.md](AGENTS.md) and this repository’s onboarding

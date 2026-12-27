@@ -12,7 +12,8 @@ permissions:
 jobs:
   validate:
     name: Validate shared automation
-    runs-on: macos-26
+    # Keep main on arm64. Validate PRs on a separate hosted pool during arm64 shortages.
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 20
 
     steps:
@@ -23,16 +24,34 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
 
-      - name: Install workflow validation tools
-        run: brew install actionlint shellcheck
-
       - name: Validate Ruby and Fastlane
         run: |
           ruby -c scripts/apple_config.rb
           ruby test/apple_config_test.rb
           ruby test/apple_ci_version_test.rb
           ruby test/sentry_xcconfig_test.rb
+          ruby test/ios_symbols_test.rb
           bundle exec fastlane lanes
+
+      - name: Install workflow validation tools
+        shell: bash
+        run: |
+          if [[ "$RUNNER_ARCH" != X64 ]]; then
+            brew install actionlint shellcheck
+            exit 0
+          fi
+          # Avoid building dependencies from source on Intel runners.
+          tools="$(mktemp -d "$RUNNER_TEMP/lint.XXXXXX")"
+          cd "$tools"
+          curl -fsSL --retry 3 -o actionlint.tgz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_amd64.tar.gz
+          curl -fsSL --retry 3 -o shellcheck.tgz \
+            https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.x86_64.tar.gz
+          echo "5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644  actionlint.tgz" | shasum -a 256 -c -
+          echo "5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65  shellcheck.tgz" | shasum -a 256 -c -
+          tar -xzf actionlint.tgz actionlint
+          tar -xzf shellcheck.tgz --strip-components 1 shellcheck-v0.12.0/shellcheck
+          echo "$tools" >> "$GITHUB_PATH"
 
       - name: Validate shell and public-repository safety
         run: |

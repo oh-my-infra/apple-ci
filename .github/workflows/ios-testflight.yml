@@ -23,6 +23,11 @@ on:
         required: false
         default: false
         type: boolean
+      sentry-dsyms:
+        description: Verify archive and IPA UUIDs, retain private symbols, and gate TestFlight on the caller's Sentry hook
+        required: false
+        default: false
+        type: boolean
     secrets:
       APPLE_ASC_KEY_ID:
         required: true
@@ -36,6 +41,9 @@ on:
         required: true
       SENTRY_DSN:
         description: Optional Sentry DSN injected into the app archive through a runner-private temporary xcconfig
+        required: false
+      SENTRY_AUTH_TOKEN:
+        description: Used only by the opt-in symbol upload step on release pushes
         required: false
 
 permissions:
@@ -52,7 +60,8 @@ jobs:
       APPLE_ASC_PRIVATE_KEY_BASE64: ${{ secrets.APPLE_ASC_PRIVATE_KEY_BASE64 }}
       MATCH_PASSWORD: ${{ secrets.APPLE_MATCH_PASSWORD }}
       SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-      APPLE_CI_UPLOAD: ${{ inputs.upload }}
+      APPLE_CI_UPLOAD: ${{ inputs.upload && !inputs.sentry-dsyms }}
+      APPLE_CI_SENTRY_DSYMS: ${{ inputs.sentry-dsyms }}
       GH_TOKEN: ${{ github.token }}
       FASTLANE_SKIP_UPDATE_CHECK: "1"
       FASTLANE_HIDE_CHANGELOG: "1"
@@ -62,6 +71,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: true
+
+      - name: Check symbol gate prerequisites
+        if: inputs.sentry-dsyms
+        env:
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+          PUBLISH: ${{ inputs.upload }}
+        run: |
+          test "$PRIVATE_REPOSITORY" = true
+          test -x scripts/upload-sentry-dsyms.sh
+          test -n "$SENTRY_DSN"
+          if [[ "$PUBLISH" == true ]]; then
+            test "$GITHUB_EVENT_NAME" = push
+            test "$GITHUB_REF_TYPE" = tag
+          fi
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
@@ -88,7 +111,44 @@ jobs:
           echo "GIT_SSH_COMMAND=ssh -i $KEY_PATH -o IdentitiesOnly=yes -o UserKnownHostsFile=$KEY_DIR/known_hosts" >> "$GITHUB_ENV"
 
       - name: Run app TestFlight lane
-        run: bundle exec fastlane "${{ inputs.lane }}"
+        env:
+          APP_LANE: ${{ inputs.lane }}
+        run: bundle exec fastlane "$APP_LANE"
+
+      - name: Retain verified main dSYM and manifest for recovery
+        if: inputs.sentry-dsyms
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ios-symbols-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/apple-ci-symbols/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Install pinned sentry-cli
+        if: inputs.sentry-dsyms && inputs.upload
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/getsentry/sentry-cli/releases/download/3.8.4/sentry-cli-Darwin-universal \
+            -o sentry-cli
+          echo "b13d1efc827ba06b202e539c44e3ba3633b9b3f028e415de3392f320225ed91b  sentry-cli" | shasum -a 256 -c -
+          chmod 700 sentry-cli
+
+      - name: Upload symbols and verify Sentry receipt
+        if: inputs.sentry-dsyms && inputs.upload
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          test -n "$SENTRY_AUTH_TOKEN"
+          unset APPLE_ASC_KEY_ID APPLE_ASC_ISSUER_ID APPLE_ASC_PRIVATE_KEY_BASE64 MATCH_PASSWORD
+          unset MATCH_GIT_PRIVATE_KEY GIT_SSH_COMMAND GH_TOKEN SENTRY_DSN
+          PATH="$RUNNER_TEMP:$PATH" scripts/upload-sentry-dsyms.sh --prepared "$RUNNER_TEMP/apple-ci-symbols"
+
+      - name: Upload verified IPA to TestFlight
+        if: inputs.sentry-dsyms && inputs.upload
+        env:
+          APPLE_CI_UPLOAD: "true"
+        run: bundle exec fastlane shared_ios_upload_verified
 
       - name: Upload IPA artifact
         if: ${{ !inputs.upload }}
@@ -103,4 +163,6 @@ jobs:
         run: |
           rm -rf "$RUNNER_TEMP/apple-ci-ssh"
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+          rm -rf "$RUNNER_TEMP/apple-ci-symbols"
+          rm -f "$RUNNER_TEMP/apple-ci-ipa-path"
           find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'apple-ci-sentry-*.xcconfig' -delete

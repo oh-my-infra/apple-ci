@@ -56,6 +56,32 @@ differ should pass `signing_targets` to `shared_ios_testflight`.
 
 Never use `secrets: inherit` across organizations.
 
+### iOS archive symbols
+
+Private callers can set `sentry-dsyms: true` and explicitly pass `SENTRY_DSN`
+and `SENTRY_AUTH_TOKEN`. Pin both the new Fastfile release and its workflow SHA
+together. Keep the app lane calling `shared_ios_testflight`. The default is off
+and preserves the existing in-lane upload for other callers.
+
+The opted-in lane defers publishing, verifies the main archive binary, dSYM
+and exported IPA UUIDs for every architecture, and checks both app plists
+against the requested bundle, version, build and injected `SENTRY_DSN` without
+printing or retaining its value in the manifest. Only the main DWARF file and
+`manifest.json` are retained in `ios-symbols-<run_number>-<run_attempt>` for
+30 days. Treat this artifact as private. Its manifest contains `bundle_id`,
+`version`, `build`, `commit`, `executable`, `uuids`, `sha256` and `ipa_sha256`.
+No app bundle, signing material or source bundle belongs in this artifact.
+
+Provide an executable `scripts/upload-sentry-dsyms.sh` in the app repository.
+On publishing pushes it receives `--prepared <directory>`, pinned `sentry-cli`
+on PATH and the Sentry token only in this step. Check the manifest and file
+digest, constrain the destination, wait for processing and verify every UUID
+in Sentry. Return nonzero on any failure. The workflow only then runs
+`shared_ios_upload_verified`, which rechecks the signed tag, commit, build
+and IPA digest. Manual runs validate and retain symbols without sending them
+or publishing. To retry only the symbols, use the same hook on the trusted
+original artifact. Never substitute a rebuilt binary for a missing archive.
+
 Prefer organization secrets with selected-repository access. Before configuring
 them, check the organization plan and repository visibility. GitHub Free does
 not expose organization secrets to private repositories, so a private app in a
