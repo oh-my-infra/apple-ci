@@ -74,7 +74,7 @@ module AppleCiSymbols
     read!("/usr/libexec/PlistBuddy", "-c", "Print :#{key}", path).strip
   end
 
-  def stage!(archive:, ipa:, bundle_id:, version:, build:, temp:, commit:)
+  def stage!(archive:, ipa:, bundle_id:, version:, build:, temp:, commit:, dsn:)
     apps = Dir.glob(File.join(archive, "Products/Applications/*.app"))
     raise "Expected one archived application" unless apps.length == 1
 
@@ -87,6 +87,7 @@ module AppleCiSymbols
       "CFBundleIdentifier" => bundle_id, "CFBundleExecutable" => executable,
       "CFBundleShortVersionString" => version, "CFBundleVersion" => build
     }
+    raise "Missing Sentry DSN for opted-in archive" if dsn.to_s.strip.empty?
     binary = File.join(app, executable)
     dwarf = File.join(archive, "dSYMs", "#{File.basename(app)}.dSYM", "Contents/Resources/DWARF", executable)
     raise "Missing main application dSYM" unless File.file?(dwarf) && !File.symlink?(dwarf)
@@ -103,6 +104,7 @@ module AppleCiSymbols
         expected.each do |key, value|
           raise "Archive/export #{key} mismatch" unless plist(path, key) == value.to_s
         end
+        raise "Archive/export Sentry configuration mismatch" unless plist(path, "SENTRY_DSN") == dsn.strip
       end
       raise "Exported IPA UUIDs differ" unless ids == uuids!(File.join(dir, executable))
     end
@@ -349,7 +351,8 @@ lane :shared_ios_testflight do |options|
     AppleCiSymbols.stage!(
       archive: archive_path, ipa: File.join(output_directory, output_name),
       bundle_id: primary_identifier, version: options.fetch(:marketing_version),
-      build: options.fetch(:build_number), temp: ENV.fetch("RUNNER_TEMP"), commit: ENV.fetch("GITHUB_SHA")
+      build: options.fetch(:build_number), temp: ENV.fetch("RUNNER_TEMP"), commit: ENV.fetch("GITHUB_SHA"),
+      dsn: ENV.fetch("SENTRY_DSN")
     )
   elsif apple_ci_truthy?(upload)
     upload_to_testflight(

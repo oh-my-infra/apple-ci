@@ -65,7 +65,8 @@ and preserves the existing in-lane upload for other callers.
 
 The opted-in lane defers publishing, verifies the main archive binary, dSYM
 and exported IPA UUIDs for every architecture, and checks both app plists
-against the requested bundle, version and build. Only the main DWARF file and
+against the requested bundle, version, build and injected `SENTRY_DSN` without
+printing or retaining its value in the manifest. Only the main DWARF file and
 `manifest.json` are retained in `ios-symbols-<run_number>-<run_attempt>` for
 30 days. Treat this artifact as private. Its manifest contains `bundle_id`,
 `version`, `build`, `commit`, `executable`, `uuids`, `sha256` and `ipa_sha256`.

@@ -12,7 +12,8 @@ permissions:
 jobs:
   validate:
     name: Validate shared automation
-    runs-on: macos-26
+    # Keep main on arm64. Validate PRs on a separate hosted pool during arm64 shortages.
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 20
 
     steps:

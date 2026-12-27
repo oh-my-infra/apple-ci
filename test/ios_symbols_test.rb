@@ -16,12 +16,13 @@ class IosSymbolsTest < Minitest::Test
     @dwarf = File.join(@dir, "dSYMs/Example.app.dSYM/Contents/Resources/DWARF/Example")
     @ipa = File.join(@dir, "Example.ipa")
     @args = { archive: @dir, ipa: @ipa, temp: @dir, bundle_id: "org.example.app",
-              version: "1.0", build: "14", commit: "a" * 40 }
+              version: "1.0", build: "14", commit: "a" * 40, dsn: "synthetic-value" }
     FileUtils.mkdir_p([@app, File.dirname(@dwarf)])
     File.write(@dwarf, "debug")
     File.write(@ipa, "export")
     @properties = { "CFBundleIdentifier" => "org.example.app", "CFBundleExecutable" => "Example",
-                    "CFBundleShortVersionString" => "1.0", "CFBundleVersion" => "14" }
+                    "CFBundleShortVersionString" => "1.0", "CFBundleVersion" => "14",
+                    "SENTRY_DSN" => "synthetic-value" }
   end
 
   def teardown
@@ -48,6 +49,7 @@ class IosSymbolsTest < Minitest::Test
     folder = File.join(@dir, "apple-ci-symbols")
     assert_equal %w[Example manifest.json], Dir.children(folder).sort
     manifest = JSON.parse(File.read(File.join(folder, "manifest.json")))
+    refute_includes manifest.to_s, "synthetic-value"
     assert_equal [UUID], manifest["uuids"]
     assert_equal "14", manifest["build"]
     assert_equal Digest::SHA256.hexdigest("debug"), manifest["sha256"]
@@ -69,7 +71,7 @@ class IosSymbolsTest < Minitest::Test
   end
 
   def test_wrong_bundle_version_or_build_stops_staging
-    [:bundle_id, :version, :build].each do |key|
+    [:bundle_id, :version, :build, :dsn].each do |key|
       value = @args[key]
       @args[key] = "other"
       assert_raises(RuntimeError) { stage }
