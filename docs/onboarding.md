@@ -56,6 +56,19 @@ differ should pass `signing_targets` to `shared_ios_testflight`.
 
 Never use `secrets: inherit` across organizations.
 
+### Compact product tags
+
+Callers using signed `yyMMdd.x` tags (for example `261229.1`, without a `v`)
+can call `apple_ci_compact_release_version(marketing_version: app_version, tag: tag)`
+on a publishing push before invoking the shared iOS lane. It checks the date
+in Shanghai at the instant of tagging, a positive sequence without leading
+zeros and the exact Apple marketing version `yyMMdd.x.0`. The caller owns
+sequence reservations across dates and its independent increasing build number.
+The shared lanes still require a GitHub-verified annotated tag targeting a
+commit, including at deferred upload. Existing `v`-prefixed callers keep their
+calendar helper. Continue pinning apple-ci itself by signed `vYYYY.MM.DD.N`
+and corresponding full workflow SHA.
+
 ### iOS archive symbols
 
 Private callers can set `sentry-dsyms: true` and explicitly pass `SENTRY_DSN`

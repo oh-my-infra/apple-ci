@@ -31,7 +31,8 @@ For tag-triggered publishing, the shared lanes query GitHub's tag object API and
 require a valid cryptographic signature before accessing Match or Apple
 credentials. Annotated but unsigned tags are rejected.
 
-Current release: `v2026.12.20.1`.
+App callers can also opt into [compact product tags](docs/onboarding.md#compact-product-tags).
+This does not change the shared library's own release format.
 
 ## Namespace migration
 
