@@ -17,23 +17,20 @@ MATCH_BRANCH = "team-566UG6DQ7E"
 module AppleCiVersion
   CALENDAR_VERSION = /\A(?<date>\d{4}\.\d{2}\.\d{2})\.(?<revision>[1-9]\d*)\z/
   MARKETING_VERSION = /\A\d{4}\.\d{2}\.\d{2}\z/
-  COMPACT_TAG = /\A(?<date>\d{6})\.(?<sequence>[1-9]\d*)\z/
+  COMPACT_TAG = /\Av(?<date>\d{6})\.(?<sequence>[1-9]\d*)\z/
 
   module_function
-
-  def supported_tag?(tag)
-    /\Av[0-9.]+\z/.match?(tag) || COMPACT_TAG.match?(tag)
-  end
 
   # Explicit opt-in. Keep the original calendar helper strict for existing apps.
   def validate_compact_release(marketing_version:, tag:, tagger_date:)
     match = COMPACT_TAG.match(tag)
-    raise ArgumentError, "release tag must use yyMMdd.x" unless match
+    raise ArgumentError, "release tag must use vyyMMdd.x" unless match
     date = Date.strptime("20#{match[:date]}", "%Y%m%d")
-    raise ArgumentError, "tag does not match marketing version" unless marketing_version == "#{tag}.0"
+    version = tag.delete_prefix("v")
+    raise ArgumentError, "tag does not match marketing version" unless marketing_version == "#{version}.0"
     raise ArgumentError, "tag does not match tagger date" unless date.strftime("%Y.%m.%d") == tagger_date
 
-    tag
+    version
   rescue Date::Error
     raise ArgumentError, "release tag contains an invalid calendar date"
   end
@@ -184,7 +181,7 @@ def apple_ci_verify_release_tag!
   tag = apple_ci_required_env("GITHUB_REF_NAME")
   repository = apple_ci_required_env("GITHUB_REPOSITORY")
   apple_ci_required_env("GH_TOKEN")
-  UI.user_error!("Unsupported release tag") unless AppleCiVersion.supported_tag?(tag)
+  UI.user_error!("Release tag contains unsupported characters") unless tag.match?(/\Av[0-9.]+\z/)
 
   tag_object = sh("git rev-parse refs/tags/#{tag}", log: false).strip
   object_type = sh("git cat-file -t #{tag_object}", log: false).strip
@@ -199,7 +196,7 @@ rescue JSON::ParserError, ArgumentError => error
 end
 
 def apple_ci_compact_release_version(marketing_version:, tag:)
-  UI.user_error!("Expected yyMMdd.x") unless AppleCiVersion::COMPACT_TAG.match?(tag)
+  UI.user_error!("Expected vyyMMdd.x") unless AppleCiVersion::COMPACT_TAG.match?(tag)
   # Convert the instant, independent of the tagger's original timezone.
   epoch = sh("git for-each-ref --format='%(taggerdate:unix)' refs/tags/#{tag}", log: false).strip
   UI.user_error!("Expected an annotated release tag") unless /\A\d+\z/.match?(epoch)

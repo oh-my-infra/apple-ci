@@ -51,29 +51,26 @@ class AppleCiVersionTest < Minitest::Test
     assert_raises(ArgumentError) { validate(tagger_date: "") }
   end
 
-  def compact(tag: "261229.1", version: "#{tag}.0", date: "2026.12.29")
+  def compact(tag: "v261229.1", version: "#{tag.delete_prefix('v')}.0", date: "2026.12.29")
     AppleCiVersion.validate_compact_release(marketing_version: version, tag: tag, tagger_date: date)
   end
 
   def test_compact_products_are_separate_from_shared_calendar_tags
     assert_equal "261229.1", compact
-    assert_equal "280229.128", compact(tag: "280229.128", date: "2028.02.29")
-    assert AppleCiVersion.supported_tag?("261229.1")
-    assert AppleCiVersion.supported_tag?("v2026.12.29.1")
-    assert AppleCiVersion.supported_tag?("v1.0.1")
-    assert_raises(ArgumentError) { validate(marketing_version: "261229.1.0", tag: "261229.1") }
+    assert_equal "261230.2", compact(tag: "v261230.2", date: "2026.12.30")
+    assert_equal "280229.128", compact(tag: "v280229.128", date: "2028.02.29")
+    assert_raises(ArgumentError) { validate(marketing_version: "261229.1.0", tag: "v261229.1") }
     assert_raises(ArgumentError) { compact(tag: "v2026.12.29.1") }
   end
 
   def test_rejects_malformed_compact_tags_and_stale_versions
-    ["261229", "261229.0", "261229.01", "261229.1.0", "261229.1\n", "261229.1;echo", "1.2"].each do |tag|
-      refute AppleCiVersion.supported_tag?(tag)
+    ["261229.1", "v261229", "v261229.0", "v261229.01", "v261229.1.0", "v261229.1\n", "v261229.1;echo", "v1.2"].each do |tag|
       assert_raises(ArgumentError) { compact(tag: tag) }
     end
-    assert_raises(ArgumentError) { compact(tag: "260229.1", date: "2026.02.29") }
+    assert_raises(ArgumentError) { compact(tag: "v260229.1", date: "2026.02.29") }
     assert_raises(ArgumentError) { compact(date: "") }
     assert_raises(ArgumentError) { compact(date: "2026.12.30") }
-    %w[261229.1 261229.1.1 261229.2.0 261230.1.0].each do |version|
+    %w[v261229.1.0 261229.1 261229.1.1 261229.2.0 261230.1.0].each do |version|
       assert_raises(ArgumentError) { compact(version: version) }
     end
   end
@@ -85,7 +82,7 @@ class AppleCiVersionTest < Minitest::Test
       refute log
       instant.to_s
     end
-    assert_equal "261229.1", apple_ci_compact_release_version(marketing_version: "261229.1.0", tag: "261229.1")
+    assert_equal "261229.1", apple_ci_compact_release_version(marketing_version: "261229.1.0", tag: "v261229.1")
   end
 end
 
@@ -103,10 +100,10 @@ class AppleCiTagVerificationTest < Minitest::Test
   end
 
   def test_compact_tags_still_require_a_verified_commit_tag
-    payload = valid_payload.merge("tag" => "261229.1")
-    assert AppleCiTagVerification.validate!(payload, expected_tag: "261229.1")
+    payload = valid_payload.merge("tag" => "v261229.1")
+    assert AppleCiTagVerification.validate!(payload, expected_tag: "v261229.1")
     assert_raises(ArgumentError) do
-      AppleCiTagVerification.validate!(payload.merge("verification" => {}), expected_tag: "261229.1")
+      AppleCiTagVerification.validate!(payload.merge("verification" => {}), expected_tag: "v261229.1")
     end
   end
 
