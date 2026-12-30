@@ -135,3 +135,29 @@ legacy repository P12/profile/API secrets only after the canary succeeds.
 Creating an App Store Connect app record, accepting agreements, requesting a
 managed capability, and creating new Apple credentials remain explicit manual
 checkpoints.
+
+## Coordinated upgrades
+
+1. Resolve Fastlane in `apple-ci` first. Review transitive changes, advisory
+   fixes, the Ruby and Darwin platforms and lockfile checksums. Run
+   `BUNDLE_FROZEN=true bundle install`, the CI tests and `bundle exec fastlane lanes`.
+   Merge after CI passes. The bundle baseline is the reviewed `apple-ci` commit.
+2. Copy its `Gemfile` and `Gemfile.lock` together into each participating app
+   after reviewing local differences. Each caller installs its own locked bundle.
+   A dependency-only update does not require a new shared release.
+3. For shared lane or workflow changes, adopt a reviewed, published signed tag.
+   Update the Fastfile import and every reusable workflow SHA in the same app PR.
+   From the baseline checkout, use Ruby 3.3 and authenticated GitHub CLI access
+   to check the standard import form above and all local caller checkouts.
+
+   ```sh
+   ruby scripts/check_callers.rb v2026.12.29.1 ../mac-app ../ios-app
+   ```
+
+   The checker reads local files and GitHub tag metadata. It requires the
+   standard literal `url`, `path`, `branch` import in that order with double
+   quotes. It never evaluates caller code or writes to a checkout.
+4. Run each caller's CI and its authorized no-upload signing rehearsal before
+   release. Check external effects first. `publish: false` alone still permits
+   macOS notarization. Keep Match read-only. Roll back through reviewed PRs
+   restoring the previous bundle or tag and SHA pair. Never retarget a tag.

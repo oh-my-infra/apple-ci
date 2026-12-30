@@ -42,10 +42,14 @@ and the workflow to its corresponding full commit SHA; GitHub Actions does not
 redirect the former `assassinor/apple-ci` workflow references. Internal Actions
 are pinned to the full commits resolved from their existing major tags.
 
-Homebrew-distributed apps belong to `oh-my-brew`, with the distribution tap at
-`oh-my-brew/tap`. Shared source-release automation lives separately in
-`oh-my-infra/brew-ci`. This namespace migration preserves app Bundle IDs,
-signing identities, and the private `assassinor/apple-signing` repository.
+`miniTools` distributes signed macOS builds directly. Its candidate promotion
+uses `oh-my-infra/brew-ci`. Each app owns its release triggers and update policy.
+
+## Dependency maintenance
+
+Use the [coordinated upgrade procedure](docs/onboarding.md#coordinated-upgrades)
+to refresh the Ruby lockfile and check each caller’s Fastfile and workflow pins
+with `ruby scripts/check_callers.rb TAG APP_DIR ...`.
 
 ## Local maintenance checks
 
