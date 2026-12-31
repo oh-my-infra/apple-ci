@@ -22,17 +22,24 @@ rotation are documented in [the credential runbook](docs/credentials.md).
 
 ## Versioning
 
-Releases use immutable, signed `vYYYY.MM.DD.N` tags. `N` starts at `1` for each
-date and is never zero-padded. Historical `v1.0.x` tags remain valid and are not
-renamed or moved. App callers pin the shared Fastfile to the calendar tag and
-the reusable workflow to its corresponding full commit SHA.
+The signed, annotated Git tag is the release record. Tag a reviewed, tested
+commit when callers need new lanes or workflows. Use `vYYMMDD.x` with the
+Shanghai date and a positive, unpadded serial. Start at 1 and increment across
+days and years independently of app versions. Allocate one release at a time.
+Fetch all tags, use the highest compact serial plus one, and never reuse a
+number or move a tag. Historical `vYYYY.MM.DD.N` and `v1.0.x` tags stay intact.
+
+Create the tag with `git tag -s` and push only that tag. Verify its signature
+and target on GitHub before adoption. Callers pin the Fastfile to the tag and
+the workflow to its full commit SHA. GitHub Release notes are optional.
+Documentation, tests and standalone bundle updates need no release.
 
 For tag-triggered publishing, the shared lanes query GitHub's tag object API and
 require a valid cryptographic signature before accessing Match or Apple
 credentials. Annotated but unsigned tags are rejected.
 
 App callers can also opt into [compact product tags](docs/onboarding.md#compact-product-tags).
-This does not change the shared library's own release format.
+Product numbering and shared tag allocation are independent.
 
 ## Namespace migration
 
