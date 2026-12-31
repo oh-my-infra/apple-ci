@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "date"
 require "fileutils"
 require "json"
 require "open3"
@@ -19,7 +20,11 @@ module CheckCallers
   end
 
   def resolve(tag, api: method(:github))
-    raise "Expected vYYYY.MM.DD.N" unless /\Av\d{4}\.\d{2}\.\d{2}\.[1-9]\d*\z/.match?(tag)
+    match = /\Av(?:(\d{4})\.(\d{2})\.(\d{2})|(\d{2})(\d{2})(\d{2}))\.[1-9]\d*\z/.match(tag)
+    raise "Expected a signed calendar tag (vYYMMDD.x or vYYYY.MM.DD.N)" unless match
+
+    year, month, day = match[1] ? match.captures.first(3) : ["20#{match[4]}", match[5], match[6]]
+    raise "Invalid calendar date" unless Date.valid_date?(year.to_i, month.to_i, day.to_i)
 
     ref = api.call("ref/tags/#{tag}").fetch("object")
     raise "Expected an annotated tag" unless ref["type"] == "tag"

@@ -25,7 +25,7 @@ release automation. It does not create an app or Xcode project.
 Add a locked Fastlane dependency, `fastlane/Appfile`, `fastlane/Matchfile`, a
 thin `fastlane/Fastfile`, optional `fastlane/capabilities.yml`, and a caller
 workflow. Import the shared Fastfile from `oh-my-infra/apple-ci` at an immutable
-calendar version (`vYYYY.MM.DD.N`) and call the reusable workflow at the
+signed calendar tag (`vYYMMDD.x` or historical `vYYYY.MM.DD.N`) and call the reusable workflow at the
 corresponding full commit SHA.
 
 Publishing tags must be created with `git tag -s`. The shared lane verifies the
@@ -67,8 +67,8 @@ product version without the prefix (`261229.1`). The caller owns
 sequence reservations across dates and its independent increasing build number.
 The shared lanes still require a GitHub-verified annotated tag targeting a
 commit, including at deferred upload. Existing `v`-prefixed callers keep their
-calendar helper. Continue pinning apple-ci itself by signed `vYYYY.MM.DD.N`
-and corresponding full workflow SHA.
+calendar helper. Pin apple-ci separately by its signed tag and the corresponding
+full workflow SHA.
 
 ### iOS archive symbols
 
@@ -147,11 +147,11 @@ checkpoints.
    A dependency-only update does not require a new shared release.
 3. For shared lane or workflow changes, adopt a reviewed, published signed tag.
    Update the Fastfile import and every reusable workflow SHA in the same app PR.
-   From the baseline checkout, use Ruby 3.3 and authenticated GitHub CLI access
+   From the baseline checkout, use Ruby 3.4 and authenticated GitHub CLI access
    to check the standard import form above and all local caller checkouts.
 
    ```sh
-   ruby scripts/check_callers.rb v2026.12.29.1 ../mac-app ../ios-app
+   ruby scripts/check_callers.rb v261231.1 ../mac-app ../ios-app
    ```
 
    The checker reads local files and GitHub tag metadata. It requires the
