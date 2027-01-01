@@ -23,3 +23,10 @@
 
 - Use a topic branch and a PR against the latest `main`. Verify the exact head, required `Validate shared automation` check and resolved discussions before squash merge. Confirm main CI on the resulting commit.
 - Review failures before retrying the same revision. Check for existing tags and downstream runs before any release action. A merge grants no release or credential authority. Report the commit, run and remaining external checks.
+
+## Issue 与验收
+
+简单修改可直接提 PR。跨次跟进、待决策或需要实际体验的任务先开 Bug、Feature 或 Task，写清验收条件，关联组织私有 Project。公开内容必须脱敏。
+优先级用 `priority:P0`、`priority:P1` 或 `priority:P2`，依赖决策、受阻或待体验时分别加 `needs:decision`、`blocked` 或 `needs:verification`。
+需要体验时用 `Refs #编号` 关联 PR，保留 Issue 到验收通过再关闭。自动化通过只说明已完成对应检查。
+Ruby 依赖在 `apple-ci` 统一维护，安全更新也要核对两个调用方的 Gemfile 与锁文件。

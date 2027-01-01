@@ -1,0 +1,20 @@
+name: 维护任务
+description: 跟踪有明确范围和验收条件的工作。
+type: Task
+projects: ["oh-my-app/1"]
+body:
+  - type: markdown
+    attributes:
+      value: 请先移除个人信息、凭据和敏感日志。安全漏洞请通过私密渠道报告。
+  - type: textarea
+    id: field-1
+    attributes:
+      label: 目标与范围
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: 验收条件
+    validations:
+      required: true

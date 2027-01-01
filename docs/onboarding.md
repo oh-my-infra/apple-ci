@@ -5,7 +5,7 @@ release automation. It does not create an app or Xcode project.
 
 ## Repository defaults
 
-- macOS app: propose `oh-my-brew/<repo>`, public.
+- macOS app: propose `oh-my-app/<repo>`, public.
 - iOS app: propose `oh-my-app/<repo>`, private.
 - Confirm the owner, name, and visibility before creating a GitHub repository.
 - Apple Developer Team: `566UG6DQ7E`.
@@ -24,7 +24,7 @@ release automation. It does not create an app or Xcode project.
 
 Add a locked Fastlane dependency, `fastlane/Appfile`, `fastlane/Matchfile`, a
 thin `fastlane/Fastfile`, optional `fastlane/capabilities.yml`, and a caller
-workflow. Import the shared Fastfile from `oh-my-infra/apple-ci` at an immutable
+workflow. Import the shared Fastfile from `oh-my-app/apple-ci` at an immutable
 signed calendar tag (`vYYMMDD.x` or historical `vYYYY.MM.DD.N`) and call the reusable workflow at the
 corresponding full commit SHA.
 
@@ -103,7 +103,7 @@ Free organization must use repository-level secrets with the same names.
 
 ## Configure secret access for a new repository
 
-For a public `oh-my-brew` repository, do not read or copy secret values. Add the new
+For a public `oh-my-app` repository, do not read or copy secret values. Add the new
 repository to the selected-repository policy of each existing organization
 secret with the per-repository additive API. Do not replace the existing
 selected-repository list. Afterward, verify that all five secrets preserve the
@@ -137,6 +137,12 @@ managed capability, and creating new Apple credentials remain explicit manual
 checkpoints.
 
 ## Coordinated upgrades
+
+Keep the signed tag and workflow commit paired when changing owners. For tags
+that predate the transfer, set `ENV["MATCH_GIT_URL"]` to
+`git@github.com:oh-my-app/apple-signing.git` before importing the shared
+Fastfile and update the caller's Matchfile to match. Keep Match read-only.
+
 
 1. Resolve Fastlane in `apple-ci` first. Review transitive changes, advisory
    fixes, the Ruby and Darwin platforms and lockfile checksums. Run

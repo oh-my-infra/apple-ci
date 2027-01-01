@@ -11,7 +11,7 @@ require "tmpdir"
 opt_out_usage
 
 APPLE_TEAM_ID = "566UG6DQ7E"
-MATCH_REPOSITORY = "git@github.com:assassinor/apple-signing.git"
+MATCH_REPOSITORY = "git@github.com:oh-my-app/apple-signing.git"
 MATCH_BRANCH = "team-566UG6DQ7E"
 
 module AppleCiVersion

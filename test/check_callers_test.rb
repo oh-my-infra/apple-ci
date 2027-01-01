@@ -35,12 +35,12 @@ class CheckCallersTest < Minitest::Test
       %w[Gemfile Gemfile.lock].each { |f| FileUtils.cp(File.join(CheckCallers::ROOT, f), dir) }
       fastfile = "#{dir}/fastlane/Fastfile"
       File.write(fastfile, <<~APP)
-        import_from_git(url: "https://github.com/oh-my-infra/apple-ci.git", path: "fastlane/Fastfile", branch: "#{TAG}")
+        import_from_git(url: "https://github.com/oh-my-app/apple-ci.git", path: "fastlane/Fastfile", branch: "#{TAG}")
         raise "never execute this file"
       APP
       check = -> { CheckCallers.check(dir, TAG, SHA) }
       assert_raises(RuntimeError, &check)
-      workflow = "jobs:\n  ios:\n    uses: oh-my-infra/apple-ci/.github/workflows/ios-testflight.yml@#{SHA}\n"
+      workflow = "jobs:\n  ios:\n    uses: oh-my-app/apple-ci/.github/workflows/ios-testflight.yml@#{SHA}\n"
       File.write("#{dir}/.github/workflows/app.yml", workflow)
       check.call
       assert_raises(RuntimeError) { CheckCallers.check(dir, "v2026.01.01.2", SHA) }

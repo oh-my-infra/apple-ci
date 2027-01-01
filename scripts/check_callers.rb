@@ -9,7 +9,7 @@ require "yaml"
 # Read caller files as data. Never load a caller's Gemfile or Fastfile.
 module CheckCallers
   ROOT = File.expand_path("..", __dir__)
-  REPO = "oh-my-infra/apple-ci"
+  REPO = "oh-my-app/apple-ci"
   module_function
 
   def github(path)

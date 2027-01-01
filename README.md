@@ -1,7 +1,7 @@
 # Apple CI
 
 Shared, secret-free signing and release automation maintained in
-`oh-my-infra/apple-ci` for Apple apps owned by `oh-my-brew` and `oh-my-app`.
+`oh-my-app/apple-ci` for Apple apps owned by `oh-my-app`.
 
 This public repository contains:
 
@@ -14,7 +14,7 @@ Maintenance starts with [AGENTS.md](AGENTS.md) and this repository’s onboardin
 and credential guides. This public repository remains secret-free.
 
 Signing assets are stored separately in the private
-`assassinor/apple-signing` Match repository. Never commit certificates,
+`oh-my-app/apple-signing` Match repository. Never commit certificates,
 provisioning profiles, API keys, passwords, or deploy keys here.
 
 Start with [the onboarding guide](docs/onboarding.md). Credential bootstrap and
@@ -43,14 +43,14 @@ Product numbering and shared tag allocation are independent.
 
 ## Namespace migration
 
-Consumers use `oh-my-infra/apple-ci` for both the Fastfile import URL and the
+Consumers use `oh-my-app/apple-ci` for both the Fastfile import URL and the
 reusable workflow reference. Pin the import to the current signed calendar tag
 and the workflow to its corresponding full commit SHA; GitHub Actions does not
 redirect the former `assassinor/apple-ci` workflow references. Internal Actions
 are pinned to the full commits resolved from their existing major tags.
 
 `miniTools` distributes signed macOS builds directly. Its candidate promotion
-uses `oh-my-infra/release-ci`. Each app owns its release triggers and update policy.
+uses `oh-my-app/release-ci`. Each app owns its release triggers and update policy.
 
 ## Dependency maintenance
 

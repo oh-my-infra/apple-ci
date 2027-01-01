@@ -2,7 +2,7 @@
 
 ## Ownership and storage
 
-- Match repository: private `assassinor/apple-signing`, branch
+- Match repository: private `oh-my-app/apple-signing`, branch
   `team-566UG6DQ7E`.
 - Match access: readonly by default everywhere. Writes use one explicit,
   short-lived session at a time on any trusted Mac.
@@ -84,7 +84,7 @@ that no other automation uses it and the replacement has completed a canary.
 
 ## Repository controls
 
-The public `oh-my-infra/apple-ci` repository uses active default-branch and
+The public `oh-my-app/apple-ci` repository uses active default-branch and
 release-tag rulesets, secret scanning, and push protection. Keep `apple-signing` private.
 On the current GitHub plan, rulesets and secret scanning are unavailable for
 that private personal repository; compensate with encrypted-only Match assets,
