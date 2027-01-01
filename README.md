@@ -50,7 +50,7 @@ redirect the former `assassinor/apple-ci` workflow references. Internal Actions
 are pinned to the full commits resolved from their existing major tags.
 
 `miniTools` distributes signed macOS builds directly. Its candidate promotion
-uses `oh-my-infra/brew-ci`. Each app owns its release triggers and update policy.
+uses `oh-my-infra/release-ci`. Each app owns its release triggers and update policy.
 
 ## Dependency maintenance
 
