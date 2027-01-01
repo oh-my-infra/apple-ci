@@ -1,0 +1,26 @@
+name: 功能建议
+description: 描述使用场景和希望获得的效果。
+type: Feature
+projects: ["oh-my-app/1"]
+body:
+  - type: markdown
+    attributes:
+      value: 请先移除个人信息、凭据和敏感日志。安全漏洞请通过私密渠道报告。
+  - type: textarea
+    id: field-1
+    attributes:
+      label: 使用场景与现有困难
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: 希望实现的效果
+    validations:
+      required: true
+  - type: textarea
+    id: field-3
+    attributes:
+      label: 如何判断功能可用
+    validations:
+      required: true
