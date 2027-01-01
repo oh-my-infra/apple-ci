@@ -64,3 +64,11 @@ Use [AGENTS.md](AGENTS.md) for change boundaries and `.github/workflows/ci.yml`
 for the check list and prerequisites. Relevant checks include Ruby unit tests,
 Fastlane lane discovery, actionlint, shellcheck and `scripts/check-secrets.sh`.
 Static checks do not authorize a signing operation or release.
+
+## Merging changes
+
+Open a PR against `main` and resolve discussions. Linux checks the whole Ruby
+suite, Fastlane discovery, workflow syntax, shell and tracked credentials.
+`Validate shared automation` requires Linux to pass and runs Xcode symbol tests
+and Fastlane on macOS for code, dependency and workflow changes. Only verified
+documentation changes skip macOS. Manual validation always uses both platforms.

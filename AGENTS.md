@@ -18,3 +18,8 @@
 - Keep tests synthetic. A non-publishing workflow can still access Apple credentials or services; do not dispatch one as an automatic documentation check.
 - If checks are explicitly skipped, report that fact. Passing static checks is not a signing, notarization or upload receipt.
 - Update the onboarding or credential guide when its procedure changes, and the README when entry points change. Handoff includes the commit, checks actually run, compatibility impact, and any authorized rollout still outstanding.
+
+## Delivery
+
+- Use a topic branch and a PR against the latest `main`. Verify the exact head, required `Validate shared automation` check and resolved discussions before squash merge. Confirm main CI on the resulting commit.
+- Review failures before retrying the same revision. Check for existing tags and downstream runs before any release action. A merge grants no release or credential authority. Report the commit, run and remaining external checks.
