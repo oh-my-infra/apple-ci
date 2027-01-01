@@ -10,52 +10,70 @@ permissions:
   contents: read
 
 jobs:
-  validate:
-    name: Validate shared automation
-    # Keep main on arm64. Validate PRs on a separate hosted pool during arm64 shortages.
-    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-26' }}
-    timeout-minutes: 20
-
+  portable:
+    name: Ruby, Fastlane and workflow checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mac: ${{ steps.scope.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Skip Xcode only for proven documentation-only changes
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          mac=true
+          if [[ "$BASE" =~ ^[a-f0-9]{40}$ ]] && [[ "$(git rev-parse HEAD^1)" == "$BASE" ]] &&
+            git diff --quiet "$BASE" HEAD -- . ':(exclude)README.md' ':(exclude)AGENTS.md' ':(exclude)docs/*.md'; then
+            mac=false
+          fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: "3.4"
           bundler-cache: true
-
       - name: Validate Ruby and Fastlane
         run: |
           ruby -c scripts/apple_config.rb
-          ruby test/apple_config_test.rb
-          ruby test/apple_ci_version_test.rb
-          ruby test/check_callers_test.rb
-          ruby test/sentry_xcconfig_test.rb
-          ruby test/ios_symbols_test.rb
+          for file in test/*_test.rb; do ruby "$file"; done
           bundle exec fastlane lanes
-
-      - name: Install workflow validation tools
-        shell: bash
+      - name: Validate workflows, shell and tracked files
         run: |
-          if [[ "$RUNNER_ARCH" != X64 ]]; then
-            brew install actionlint shellcheck
-            exit 0
-          fi
-          # Avoid building dependencies from source on Intel runners.
           tools="$(mktemp -d "$RUNNER_TEMP/lint.XXXXXX")"
-          cd "$tools"
-          curl -fsSL --retry 3 -o actionlint.tgz \
-            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_amd64.tar.gz
-          curl -fsSL --retry 3 -o shellcheck.tgz \
-            https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.x86_64.tar.gz
-          echo "5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644  actionlint.tgz" | shasum -a 256 -c -
-          echo "5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65  shellcheck.tgz" | shasum -a 256 -c -
-          tar -xzf actionlint.tgz actionlint
-          tar -xzf shellcheck.tgz --strip-components 1 shellcheck-v0.12.0/shellcheck
-          echo "$tools" >> "$GITHUB_PATH"
-
-      - name: Validate shell and public-repository safety
-        run: |
-          actionlint .github/workflows/*.yml
+          curl -fsSL --retry 3 -o "$tools/actionlint.tgz" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $tools/actionlint.tgz" | sha256sum -c -
+          tar -C "$tools" -xzf "$tools/actionlint.tgz" actionlint
+          "$tools/actionlint" .github/workflows/*.yml
           shellcheck scripts/check-secrets.sh
           scripts/check-secrets.sh
+
+  validate:
+    name: Validate shared automation
+    needs: portable
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.portable.result == 'success' && needs.portable.outputs.mac != 'false' && (github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-26') || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Require successful portable checks
+        env:
+          RESULT: ${{ needs.portable.result }}
+        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: runner.os == 'macOS'
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        if: runner.os == 'macOS'
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Exercise real Xcode symbols and macOS Fastlane
+        if: runner.os == 'macOS'
+        run: |
+          ruby test/ios_symbols_test.rb
+          bundle exec fastlane lanes
